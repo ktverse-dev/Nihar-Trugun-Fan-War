@@ -1,25 +1,60 @@
 import { getStore } from "@netlify/blobs";
 
 const store = getStore("fan-clash-scores");
+let writeQueue = Promise.resolve();
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store, no-cache, must-revalidate",
+    "pragma": "no-cache"
+  }
+});
+
+async function readScores() {
+  const saved = await store.get("totals", { type: "json" });
+  return {
+    m: Math.max(0, Number(saved?.m) || 0),
+    t: Math.max(0, Number(saved?.t) || 0)
+  };
+}
 
 export default async (request) => {
-  const headers = { "content-type": "application/json", "cache-control": "no-store" };
-  try {
-    const scores = await store.get("totals", { type: "json" }) || { m: 0, t: 0 };
-    if (request.method === "POST") {
-      const body = await request.json();
-      const team = body.team;
-      const points = Number(body.points);
-      if (!["m", "t"].includes(team) || body.kind !== "slice" || points !== 10) {
-        return new Response(JSON.stringify({ error: "Invalid score update." }), { status: 400, headers });
-      }
-      scores[team] = Number(scores[team] || 0) + 10;
-      await store.setJSON("totals", scores);
-    } else if (request.method !== "GET") {
-      return new Response(JSON.stringify({ error: "Method not allowed." }), { status: 405, headers });
+  if (request.method === "GET") {
+    try {
+      return json({ scores: await readScores() });
+    } catch (error) {
+      console.error("Fan board read failed:", error);
+      return json({ error: "Fan board is temporarily unavailable." }, 503);
     }
-    return new Response(JSON.stringify({ scores }), { status: 200, headers });
+  }
+
+  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ error: "Invalid JSON request." }, 400); }
+
+  if (!["m", "t"].includes(body?.team) || body?.kind !== "slice" || Number(body?.points) !== 10) {
+    return json({ error: "Invalid score update." }, 400);
+  }
+
+  // Serialize rapid writes handled by this warm function instance.
+  let result;
+  const write = async () => {
+    const scores = await readScores();
+    scores[body.team] += 10;
+    await store.setJSON("totals", scores);
+    result = scores;
+  };
+  const operation = writeQueue.then(write, write);
+  writeQueue = operation.catch(() => {});
+  try {
+    await operation;
+    return json({ scores: result });
   } catch (error) {
-    return new Response(JSON.stringify({ error: "Scoreboard temporarily unavailable" }), { status: 500, headers });
+    console.error("Fan board update failed:", error);
+    return json({ error: "Could not save this slice. Please retry." }, 503);
   }
 };
