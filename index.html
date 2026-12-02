@@ -1,6 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fan Slice — Mukesh vs Trigun</title><style>*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#39204c,#090b16 65%);color:#fff;font-family:system-ui,Arial}.wrap{max-width:900px;margin:auto;padding:14px}.head{text-align:center}.head h1{font-size:clamp(32px,6vw,52px);margin:5px;background:linear-gradient(90deg,#ff6a9e,#fff,#65edee);color:transparent;background-clip:text}.head p,.hint{color:#aebbd2;font-size:12px}.board{display:flex;justify-content:space-between;background:#171b2d;border-radius:14px;padding:12px 18px;margin:12px 0}.board strong{font-size:28px}.board small{display:block;color:#aab6ce;font-weight:900}.hud{display:flex;justify-content:space-between;font-weight:900;margin:10px 2px}.arena{height:min(65vh,540px);min-height:330px;border:1px solid #ffffff33;border-radius:17px;overflow:hidden;background:linear-gradient(#17152f,#101c2a 75%,#282039)}canvas{width:100%;height:100%;display:block;touch-action:none}.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px}.btn{border:0;border-radius:11px;padding:12px 16px;font-weight:950;color:white;background:#292f49}.m{background:#c33b76}.t{background:#078b9e}.start{background:#f1b94c;color:#211805}.status,.hint{text-align:center}.result{display:none;text-align:center;padding:14px;background:#171b2d;border-radius:14px}.show{display:block}
 /* Responsive layouts: phone, tablet, laptop/desktop */
-.wrap{width:100%;max-width:1100px;padding:clamp(10px,2vw,22px);margin-inline:auto}
+/* Keep the document naturally scrollable; never lock the page to the viewport. */
+html{min-height:100%;height:auto;overflow-x:hidden;overflow-y:auto}
+body{min-height:100dvh;height:auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:auto}
+.wrap{width:100%;max-width:1100px;min-height:100dvh;height:auto;padding:clamp(10px,2vw,22px);margin-inline:auto}
 .arena{height:clamp(360px,68svh,660px);min-height:360px}
 .controls{gap:10px}
 .btn{min-height:46px;cursor:pointer;touch-action:manipulation}
@@ -13,7 +16,11 @@ button:disabled{opacity:.48;cursor:not-allowed}
   .board strong{font-size:clamp(19px,6vw,26px)}
   .board small{font-size:clamp(9px,2.7vw,11px);line-height:1.2}
   .hud{font-size:12px;gap:8px;align-items:center}
-  .arena{height: min(61svh,560px);min-height:320px;border-radius:13px}
+  /* Leave room for the controls and instructions on small screens. */
+  .arena{height:clamp(250px,42svh,390px);min-height:250px;max-height:45dvh;border-radius:13px;flex:none}
+  .wrap{min-height:100dvh}
+  .controls,.status,.hint,.result{position:relative;z-index:1}
+
   .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
   .btn{padding:12px 8px;font-size:clamp(11px,3.2vw,14px);min-height:48px}
   #go,#sound{grid-column:auto}
@@ -40,13 +47,21 @@ button:disabled{opacity:.48;cursor:not-allowed}
   .board{margin:6px 0;padding:7px 12px}
   .board strong{font-size:20px}
   .hud{margin:6px 2px}
-  .arena{height:52svh;min-height:210px}
+  .arena{height:42svh;min-height:190px;max-height:260px}
   .controls{margin:7px;gap:6px}
   .btn{min-height:40px;padding:8px 10px}
   .hint{margin:5px 0}
 }
 @media (pointer:coarse){
   .btn{min-height:48px}
+}
+/* On short phones, prioritize a usable game area plus reachable controls. */
+@media (max-width:380px) and (orientation:portrait){
+  .wrap{padding:8px 7px calc(16px + env(safe-area-inset-bottom))}
+  .arena{height:38svh;min-height:230px;max-height:310px}
+  .board{padding:8px}
+  .controls{gap:7px}
+  .btn{font-size:11px;padding:10px 5px}
 }
 </style></head><body><main class="wrap"><header class="head"><h1>FAN SLICE</h1><p>Fruit Ninja-style fan challenge — slice rival face-fruits, avoid the bomb!</p></header><div class="board"><div><small>🌸 TEAM MUKESH</small><strong id="ms">0</strong></div><div><small>FAN BOARD</small><strong>VS</strong></div><div style="text-align:right"><small>⚡ TEAM TRIGUN</small><strong id="ts">0</strong></div></div><div class="hud"><span id="team">Choose your team</span><span>TIME <b id="time">45</b> • ROUND <b id="pts">0</b></span></div><div class="arena"><canvas id="c"></canvas></div><div class="controls"><button class="btn m" id="m">🌸 PLAY FOR MUKESH</button><button class="btn t" id="t">⚡ PLAY FOR TRIGUN</button><button class="btn start" id="go" disabled>START</button><button class="btn" id="sound" type="button" aria-pressed="true">🔊 SFX ON</button></div><div class="status" id="status">Choose your team, then start slicing!</div><p class="hint">Swipe with mouse or finger to slice the opponent's face-fruits. The photo you just shared is the bomb. Touch it and the game ends!</p><div class="result" id="result"><h2 id="rh">GAME OVER</h2><p id="rp"></p><button class="btn start" id="again">PLAY AGAIN</button></div><p class="hint">Each rival fruit sliced adds +10 points to your team's cumulative fan board.</p></main>
 <script>
